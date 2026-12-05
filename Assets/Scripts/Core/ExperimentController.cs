@@ -86,22 +86,22 @@ public class ExperimentController : MonoBehaviour
             if (Input.GetKey(KeyCode.DownArrow))
             {
                 Vector3 vec = vrCtlr.transform.position;
-                vrCtlr.transform.position = new Vector3(vec.x, vec.y - 0.05f, vec.z);
+                vrCtlr.transform.position = new Vector3(vec.x, vec.y - 0.00075f, vec.z);
             }
             if (Input.GetKey(KeyCode.UpArrow))
             {
                 Vector3 vec = vrCtlr.transform.position;
-                vrCtlr.transform.position = new Vector3(vec.x, vec.y + 0.05f, vec.z);
+                vrCtlr.transform.position = new Vector3(vec.x, vec.y + 0.00075f, vec.z);
             }
             if (Input.GetKey(KeyCode.LeftArrow))
             {
                 Vector3 vec = vrCtlr.transform.position;
-                vrCtlr.transform.position = new Vector3(vec.x - 0.05f, vec.y, vec.z);
+                vrCtlr.transform.position = new Vector3(vec.x - 0.00075f, vec.y, vec.z);
             }
             if (Input.GetKey(KeyCode.RightArrow))
             {
                 Vector3 vec = vrCtlr.transform.position;
-                vrCtlr.transform.position = new Vector3(vec.x + 0.05f, vec.y, vec.z);
+                vrCtlr.transform.position = new Vector3(vec.x + 0.00075f, vec.y, vec.z);
             }
         }
     }
@@ -284,12 +284,12 @@ public class ExperimentController : MonoBehaviour
 
         currentTask.TaskBegin();
 
-        //If using VR and first trial, setup the VR position and rotation
+        //If using VR and first trial, setup the VR position and rotati on
         if (UseVR == true && Session.CurrentTrial == Session.FirstTrial)
         {
             CenterOVRPlayerController();
             // manual adjustment to the camera offset to make sure the camera is at the right height
-            Vector3 adjust = new Vector3(0, -0.2f, 0.10f);
+            Vector3 adjust = new Vector3(0, -0.115f, 0.10f);
 
             //Offset the camera if needed
             if (currentTask.VRStartPos) {

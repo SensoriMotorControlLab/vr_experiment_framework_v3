@@ -62,6 +62,7 @@ public class ProjectileTask : BaseTask
     AudioClip incorrectAudioClip;
     [SerializeField]
     AudioSource waterAudio;
+    [SerializeField] private AnimatedWaterTexture waterSurfaceAnimation;
     /// <summary>
     /// Visible ball travel line
     /// </summary>
@@ -159,10 +160,14 @@ public class ProjectileTask : BaseTask
     private Coroutine coroutine;
     private bool isFisrtInvisible = true;
     private GameObject invisibleTrailCard;
+    // private bool hasLaunched = false;
     Target targetScript;
     // public BallMovement ballMovement;
     public BallMovement2026 ballMovement2026;
     public GameObject throwWarning;
+    public GameObject WaterCurrentAlert;
+    private bool showAlert;
+
     int slowCounter = 0;
     List<Vector2> launchVelocityTracker = new List<Vector2>();
     List<float> launchSpeedTracker = new List<float>();
@@ -190,23 +195,23 @@ public class ProjectileTask : BaseTask
         targetScript = target.transform.GetChild(0).GetComponent<Target>();
     }
 
-    Vector3 CalculateThrowDirectionSimplified()
-    {
-        if (handPositions.Count < 2)
-            return Vector3.zero;
+    // Vector3 CalculateThrowDirectionSimplified()
+    // {
+    //     if (handPositions.Count < 2)
+    //         return Vector3.zero;
 
-        Vector3 directionSum = Vector3.zero;
-        int validPoints = Mathf.Min(pointsToConsider, handPositions.Count - 1);
+    //     Vector3 directionSum = Vector3.zero;
+    //     int validPoints = Mathf.Min(pointsToConsider, handPositions.Count - 1);
 
-        // Average deltas of the last few points
-        for (int i = handPositions.Count - validPoints; i < handPositions.Count - 1; i++)
-        {
-            directionSum += handPositions[i + 1] - handPositions[i];
-        }
+    //     // Average deltas of the last few points
+    //     for (int i = handPositions.Count - validPoints; i < handPositions.Count - 1; i++)
+    //     {
+    //         directionSum += handPositions[i + 1] - handPositions[i];
+    //     }
 
-        Vector3 direction = directionSum / validPoints;
-        return direction.normalized;
-    }
+    //     Vector3 direction = directionSum / validPoints;
+    //     return direction.normalized;
+    // }
 
 
     void ShowThrowWarning()
@@ -279,6 +284,7 @@ public class ProjectileTask : BaseTask
 
     void FixedUpdate()
     {
+        // if (!hasLaunched)
         switch (currentStep)
         {
              case 1:
@@ -350,7 +356,7 @@ public class ProjectileTask : BaseTask
                     if (ExperimentController.Instance.UseVR)
                     {
                         contactPositionSamples.Add(InputHandler.Instance.GetHandPosition());
-
+                       
                         if (contactPositionSamples.Count > CONTACT_VELOCITY_SAMPLE_COUNT)
                             contactPositionSamples.RemoveAt(0);
 
@@ -383,24 +389,60 @@ public class ProjectileTask : BaseTask
                     
                     if (ExperimentController.Instance.UseVR)
                     {
+
+                        // if (hasLaunched)
+                        //     return;
+
                         if (IsControllerIntersectingCursor(out Vector3 handPosition))
                         {
                             Vector3 controllerVelocity = GetAverageContactVelocity();
-                            launchVec = CalculateContactThrowDirection();
-                            throwVel = launchVec * (controllerVelocity.magnitude * LAUNCH_FORCE);
+                            Vector3 toTarget = target.transform.position - home.transform.position;
 
-                            Debug.Log("Cursor contact velocity: " + controllerVelocity + ", speed: " + throwVel.magnitude);
-
-                            if (throwVel.magnitude < MIN_MAG || launchVec == Vector3.zero)
+                            if (Vector3.Dot(controllerVelocity, toTarget) < 0)
                             {
-                                ShowThrowWarning();
-                                Debug.LogWarning("VR launch blocked: speed=" + throwVel.magnitude + ", direction=" + launchVec + ", samples=" + contactPositionSamples.Count);
+                                Debug.Log("Controller contact velocity is going against the target direction. Ignoring throw.");
                                 return;
                             }
 
+                            Debug.Log("Controller contact velocity: " + controllerVelocity + ", speed: " + controllerVelocity.magnitude);
+                            launchVec = CalculateContactThrowDirection();
+                            throwVel = launchVec * (controllerVelocity.magnitude * LAUNCH_FORCE);
+
+                            Debug.Log("Calculated throw velocity: " + throwVel + ", magnitude: " + throwVel.magnitude);
+
+
+                            // grab difference between recent and last sample of launch velocity
+                            float diff = 0f;
+                            if (contactPositionSamples.Count >= 2)
+                            {
+                                Vector3 recent = contactPositionSamples[contactPositionSamples.Count - 1];
+                                Vector3 last = contactPositionSamples[contactPositionSamples.Count - 2];
+                                diff = Vector3.Distance(recent, last);
+                                // Debug.Log("Difference between recent and last sample: " + diff);
+                            }
+
+
+                            // weak throw WITH ATTEMPT
+                            if (throwVel.magnitude < MIN_MAG || launchVec == Vector3.zero)
+                            {
+                                if (diff > 0.0075f)
+                                {
+                                    
+                                    ShowThrowWarning();
+                                    Debug.LogWarning("VR launch blocked: speed=" + throwVel.magnitude + ", direction=" + launchVec + ", samples=" + contactPositionSamples.Count);
+                                }
+                                else
+                                {
+                                    throwWarning.SetActive(false);
+                                }
+                                return;
+                            }
+
+                            // hasLaunched = true;
                             ballMovement2026.velocity = throwVel;
                             cursor.SetActive(false);
                             InputHandler.Instance.SendHapticFeedback(InputHandler.Instance.GetDominantHandString(), 1.0f, 0.2f);
+                            throwWarning.SetActive(false);
                             IncrementStep();
                             stepTime.Add(Time.time);
                         }
@@ -490,6 +532,16 @@ public class ProjectileTask : BaseTask
     // Update is called once per frame
     void Update()
     {
+
+        if (showAlert)
+            {
+                WaterCurrentAlert.SetActive(true);
+            }
+            else
+            {
+                WaterCurrentAlert.SetActive(false);
+            }
+
         switch (currentStep)
         {
             //Participant returns to home
@@ -982,6 +1034,10 @@ public class ProjectileTask : BaseTask
 
         breakTime = ExperimentController.Instance.Session.CurrentBlock.settings.GetFloatList("per_block_break_time")[currBlock];
         Debug.Log("Break time " + breakTime);
+        
+        var blockSettings = ExperimentController.Instance.Session.CurrentBlock.settings;
+        showAlert = blockSettings.ContainsKey("water_alert_message") && blockSettings.GetBool("water_alert_message");
+        WaterCurrentAlert.SetActive(showAlert);
 
         poleOne = GameObject.Find("PoleOne");
         poleTwo = GameObject.Find("PoleTwo");
@@ -1017,6 +1073,13 @@ public class ProjectileTask : BaseTask
         waterSpeedJson = ExperimentController.Instance.Session.CurrentBlock.settings.GetFloatList("per_block_water_speed")[currBlock];
         // ballMovement.waterSpeed = waterSpeedJson;
         ballMovement2026.waterSpeed = waterSpeedJson;
+
+        if (waterSurfaceAnimation == null && water != null)
+            waterSurfaceAnimation = water.GetComponentInChildren<AnimatedWaterTexture>();
+        if (waterSurfaceAnimation == null)
+            waterSurfaceAnimation = FindObjectOfType<AnimatedWaterTexture>();
+        if (waterSurfaceAnimation != null)
+            waterSurfaceAnimation.SetWaterSpeed(waterSpeedJson);
 
         debrisSpawner = GameObject.Find("DebrisSpawner").GetComponent<DebrisSpawner>();
         debrisSpawner.speed = ExperimentController.Instance.Session.CurrentBlock.settings.GetFloatList("per_block_water_speed")[currBlock];
@@ -1242,8 +1305,9 @@ public class ProjectileTask : BaseTask
 
         return Vector3.zero;
     }
+
     public override bool IncrementStep()
-    {
+    {    
         // check if current trial is the last in the current block
         if (ExperimentController.Instance.Session.currentTrialNum-1 == totalTrials - 1 && currentStep == maxSteps - 1)
         {
