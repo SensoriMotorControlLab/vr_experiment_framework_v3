@@ -63,6 +63,8 @@ public class ProjectileTask : BaseTask
     [SerializeField]
     AudioSource waterAudio;
     [SerializeField] private AnimatedWaterTexture waterSurfaceAnimation;
+    private float alertDuration = 2.0f;
+    private float alertTimer = 0f;
     /// <summary>
     /// Visible ball travel line
     /// </summary>
@@ -396,15 +398,33 @@ public class ProjectileTask : BaseTask
                         if (IsControllerIntersectingCursor(out Vector3 handPosition))
                         {
                             Vector3 controllerVelocity = GetAverageContactVelocity();
-                            Vector3 toTarget = target.transform.position - home.transform.position;
 
-                            if (Vector3.Dot(controllerVelocity, toTarget) < 0)
+                            float home_z = home.transform.position.z;
+                            float controller_z = handPosition.z;
+
+                            Vector3 ControllerToTarget = target.transform.position - handPosition;
+
+                            // distance from controller to target vs distance from home to target
+                            float controllerToTargetDistance = ControllerToTarget.magnitude;
+
+                            // if controller movement is away from the target OR the controller has exceeded the home position (assuming this followed a miss), ignore the throw
+                            if (Vector3.Dot(controllerVelocity, ControllerToTarget) < 0.0 || controller_z > home_z)
                             {
-                                Debug.Log("Controller contact velocity is going against the target direction. Ignoring throw.");
+                                ball.GetComponent<Collider>().enabled = false;
+                                Debug.Log("Controller contact velocity is going away from the target direction. Ignoring throw.");
                                 return;
                             }
 
-                            Debug.Log("Controller contact velocity: " + controllerVelocity + ", speed: " + controllerVelocity.magnitude);
+                            // // if the controller has exceeded the home position, disable ball collider
+                            // if (controller_z > home_z)
+                            // {
+                            //     ball.GetComponent<Collider>().enabled = false;
+                            //     Debug.Log("Controller has exceeded the home position. Ignoring throw.");
+                            //     return;
+                            // }
+
+
+                            // Debug.Log("Controller contact velocity: " + controllerVelocity + ", speed: " + controllerVelocity.magnitude);
                             launchVec = CalculateContactThrowDirection();
                             throwVel = launchVec * (controllerVelocity.magnitude * LAUNCH_FORCE);
 
@@ -533,14 +553,26 @@ public class ProjectileTask : BaseTask
     void Update()
     {
 
+        if (WaterCurrentAlert.activeSelf != showAlert)
+        {
+            WaterCurrentAlert.SetActive(showAlert);
+        }
+
         if (showAlert)
+        {
+            alertTimer += Time.deltaTime;
+            if (alertTimer >= alertDuration)
             {
-                WaterCurrentAlert.SetActive(true);
+                alertTimer = 0f;
+                showAlert = false;
+                WaterCurrentAlert.SetActive(false);
             }
             else
             {
-                WaterCurrentAlert.SetActive(false);
+                // WaterCurrentAlert.SetActive(false);
+                return;
             }
+        }
 
         switch (currentStep)
         {
@@ -640,7 +672,7 @@ public class ProjectileTask : BaseTask
 
                         prefabAudio.clip = incorrectAudioClip;
                     }
-                    else if((targetDistance < Vector3.Distance(Vector3.zero, ball.transform.position) || ball.transform.position.z > targetPosZ[numInBlock]) && waterSpeed == 0 && !isMainBallComplete)
+                    else if((targetDistance < Vector3.Distance(Vector3.zero, ball.transform.position) || ball.transform.position.z > target.transform.position.z) && waterSpeed == 0 && !isMainBallComplete)
                     {
                         isMainBallComplete = true;
                         // ballRB.isKinematic = true;

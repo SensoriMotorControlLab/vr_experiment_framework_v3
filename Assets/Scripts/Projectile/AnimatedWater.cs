@@ -35,7 +35,7 @@ public class AnimatedWaterTexture : MonoBehaviour
         // 1. Cycle ripple frames
         if (frames != null && frames.Length > 0)
         {
-            int index = Mathf.FloorToInt(Time.time * framesPerSecond) % frames.Length;
+            int index = Mathf.FloorToInt(Time.time * framesPerSecond) % frames.Length; // check to time.time in unity; check timer alternatives
             if (index != lastFrame)
             {
                 mat.SetTexture(texturePropId, frames[index]);
