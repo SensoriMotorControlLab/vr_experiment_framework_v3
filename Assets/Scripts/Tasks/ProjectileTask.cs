@@ -189,7 +189,12 @@ public class ProjectileTask : BaseTask
     static bool cursorHasBeenPlaced = false;
     static Vector3 placedCursorPosition;
     static Quaternion placedCursorRotation;
+
     Vector3 redCursorPosition;
+    Vector3 ControllerToTarget = Vector3.zero;
+    float controllerToTargetDistance = 0f;
+    float ballToTargetDistance = 0f;
+
 
     // Start is called before the first frame update
     void Start()
@@ -238,6 +243,7 @@ public class ProjectileTask : BaseTask
         handPosition = foundSphere
             ? foundSphere.transform.position
             : InputHandler.Instance.GetHandPosition();
+            
         Vector3 closestPoint = cursorCollider.ClosestPoint(handPosition);
         bool intersects = Vector3.Distance(handPosition, closestPoint) <= CURSOR_CONTACT_TOLERANCE;
 
@@ -368,6 +374,16 @@ public class ProjectileTask : BaseTask
 
                         if (contactVelocitySamples.Count > CONTACT_VELOCITY_SAMPLE_COUNT)
                             contactVelocitySamples.RemoveAt(0);
+
+                        // float ball_z = ball.transform.position.z;
+                        // float controller_z = currentVelocity.z;
+
+                        // Vector3 ControllerToTarget = target.transform.position - currentVelocity;
+                        // Vector3 BallToTarget = target.transform.position - ball.transform.position;
+
+                        // // distance from controller to target vs distance from home to target
+                        // float controllerToTargetDistance = ControllerToTarget.magnitude;
+                        // float ballToTargetDistance = BallToTarget.magnitude;
                     }
 
                     // else if (Input.GetButton(buttonCheck))
@@ -398,21 +414,25 @@ public class ProjectileTask : BaseTask
                         if (IsControllerIntersectingCursor(out Vector3 handPosition))
                         {
                             Vector3 controllerVelocity = GetAverageContactVelocity();
+                            ControllerToTarget = target.transform.position - handPosition;
 
-                            float home_z = home.transform.position.z;
-                            float controller_z = handPosition.z;
-
-                            Vector3 ControllerToTarget = target.transform.position - handPosition;
-
-                            // distance from controller to target vs distance from home to target
                             float controllerToTargetDistance = ControllerToTarget.magnitude;
+                            float ballToTargetDistance = (target.transform.position - ball.transform.position).magnitude;
+                            float ballRadius = ball.GetComponent<SphereCollider>().radius * ball.transform.lossyScale.x;
 
-                            // if controller movement is away from the target OR the controller has exceeded the home position (assuming this followed a miss), ignore the throw
-                            if (Vector3.Dot(controllerVelocity, ControllerToTarget) < 0.0 || controller_z > home_z)
+                            Debug.Log("ControllerToTarget: " + ControllerToTarget + ", ballToTarget: " + ballToTargetDistance);
+
+                            // if controller movement is away from the target OR the controller is closer to the target than the ball (minus the ball radius), disable ball collider and ignore the throw
+                            if (Vector3.Dot(controllerVelocity, ControllerToTarget.normalized) < 0.0f || (controllerToTargetDistance < ballToTargetDistance - ballRadius))
                             {
                                 ball.GetComponent<Collider>().enabled = false;
                                 Debug.Log("Controller contact velocity is going away from the target direction. Ignoring throw.");
                                 return;
+                            }
+
+                            else
+                            {
+                                ball.GetComponent<Collider>().enabled = true;
                             }
 
                             // // if the controller has exceeded the home position, disable ball collider
@@ -465,6 +485,7 @@ public class ProjectileTask : BaseTask
                             throwWarning.SetActive(false);
                             IncrementStep();
                             stepTime.Add(Time.time);
+                        
                         }
                     }
                     /*
